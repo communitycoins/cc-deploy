@@ -1,5 +1,6 @@
 # cc-deploy
 
+```
 cc-deploy/
 │
 ├── README.md
@@ -28,3 +29,4 @@ cc-deploy/
 │
 └── scripts/
     └── sanity-check.sh
+```
