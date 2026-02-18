@@ -1,0 +1,114 @@
+############################################################
+# CommunityCoins – Generic Multi-Coin Deployment Template
+#
+# Edit ONLY the "Coin Definition" section.
+############################################################
+
+
+############################################################
+# Coin Definition (EDIT THIS BLOCK ONLY)
+############################################################
+
+x-coin-ticker:            &coin_ticker            DEM
+x-coin-image:             &coin_image             communitycoins/emark:24.04
+x-coin-binary:            &coin_binary            eMarkd
+x-coin-config:            &coin_config            eMark.conf
+
+x-host-data-dir:          &host_data_dir          /var/CC/data/eMark
+
+x-container-root:         &container_root         /data
+x-core-data-dir:          &core_data_dir          /data/blockchain
+x-rot-data-dir:           &rot_data_dir           /data/rot
+
+x-rpc-host:               &rpchost                127.0.0.1
+x-rpc-port:               &rpcport                4444
+x-rpc-user:               &rpcuser                rot
+x-rpc-password:           &rpcpassword            rot
+
+x-rot-listen-port:        &rot_listen_port        4554
+x-rot-log:                &rot_log                /data/rot/rot_dem.log
+
+x-extra-peers:            &extra_peers            0.0.0.0 # optional, komma-delimited ip-addresses
+
+
+# Unique container names (multi-coin safe)
+x-init-container-name:    &init_container_name    cc-init-dem
+x-core-container-name:    &core_container_name    cc-core-dem
+x-rot-container-name:     &rot_container_name     cc-rot-dem
+
+
+############################################################
+# Services
+############################################################
+
+services:
+
+  ##########################################################
+  # Provisioning Layer
+  ##########################################################
+
+  core-init:
+    image: communitycoins/cc-init:latest
+    container_name: *init_container_name
+    restart: "no"
+    volumes:
+      - *host_data_dir:*container_root
+    environment:
+      container_root: *container_root
+      core_data_dir: *core_data_dir
+      coin_config: *coin_config
+      rpcport: *rpc_port
+      rpcuser: *rpc_user
+      rpcpassword: *rpc_password
+      extra_peers: *extra_peers
+
+
+  ##########################################################
+  # Protocol Layer (Core Daemon)
+  ##########################################################
+
+  core:
+    image: *coin_image
+    container_name: *core_container_name
+    network_mode: host
+    restart: unless-stopped
+    depends_on:
+      core-init:
+        condition: service_completed_successfully
+    volumes:
+      - *host_data_dir:*container_root
+    command:
+      - *coin_binary
+      - -datadir=*core_data_dir
+
+
+  ##########################################################
+  # Ring-of-Trust Layer
+  ##########################################################
+
+  rot:
+    image: communitycoins/rot:latest
+    container_name: *rot_container_name
+    network_mode: host
+    restart: "no"
+    depends_on:
+      - core
+    volumes:
+      - *host_data_dir:*container_root
+    environment:
+      CORE_RPC_HOST: *rpchost
+      CORE_RPC_PORT: *rpcport
+      CORE_RPC_USER: *rpcuser
+      CORE_RPC_PASSWORD: *rpcpassword
+      CORE_DATA_DIR: *core_data_dir
+      ROT_DATA_DIR: *rot_data_dir
+      ROT_LISTEN_ADDR: *rot_listen_port
+      ROT_COIN_TIKKER: *coin_ticker
+    command: >
+      php
+        -d memory_limit=2G
+        -d error_log=*rot_log
+        -d log_errors=1
+        -d error_reporting=E_ALL
+        -d display_errors=1
+        /usr/local/bin/rot.php
