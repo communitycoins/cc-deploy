@@ -35,14 +35,33 @@ To achieve reproducible and decentralized infrastructure, we separate concerns:
 - Docker Engine (modern version)
 - Docker Compose **v2 or newer**
 
-## Quick Start
+## Mode A — Registry-Based (Default)
 
-To deploy a single coin:
+- Fast.
+- Zero-touch.
+- Prebuilt, version-pinned images.
+- Used by most operators.
+
+To run a single coin-node:
 ```
 git clone https://github.com/communitycoins/cc-deploy.git
 cd cc-deploy/coins/<coin>
 docker compose up -d
 ```
+
+## Mode B — Sovereign Local Build Mode
+
+- Fully reproducible.
+- No central image dependency.
+- Everything built from source.
+
+Used by:
+- Exchanges
+- Auditors
+- Sovereign operators
+- Decentralisation purists
+
+This mode is further described in [Sovereign Local Build Mode](https://git.communitycoins.org/Communitycoins.Rooty/cc-deploy/main/Sovereign-Local-Build-Mode.md)
 
 # cc-deploy planned structure
 
