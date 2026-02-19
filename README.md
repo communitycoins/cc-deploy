@@ -61,7 +61,7 @@ Used by:
 - Sovereign operators
 - Decentralisation purists
 
-This mode is further described in [Sovereign Local Build Mode](https://git.communitycoins.org/Communitycoins.Rooty/cc-deploy/main/Sovereign-Local-Build-Mode.md)
+This mode is further described in [Sovereign Local Build Mode](https://git.communitycoins.org/Communitycoins.Rooty/cc-deploy/src/branch/main/Sovereign-Local-Build-Mode.md)
 
 # cc-deploy planned structure
 
