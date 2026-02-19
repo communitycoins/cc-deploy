@@ -19,7 +19,7 @@ x-host-data-dir:       &host_data_dir       /var/CC/data/eMark
 x-rpchost:             &rpchost             127.0.0.1
 x-rpcport:             &rpcport             4444
 x-rpcuser:             &rpcuser             rot
-x-rpcpassword:         &rpcpassword         rot
+x-rpcpassword:         &rpcpassword         rotpwd  # username and password must differ with DEM
 
 x-rot-listen-port:     &rot_listen_port     4554
 x-extra-peers:         &extra_peers         ""   # optional, comma-delimited
