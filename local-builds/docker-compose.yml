@@ -1,0 +1,73 @@
+version: "3.9"
+
+services:
+
+  bdb:
+    image: cc_bdb:24.04
+    build:
+      context: .
+      dockerfile: Dockerfile.bdb
+
+  core:
+    container_name: ${COIN_NAME}_core
+
+    build:
+      context: .
+      dockerfile: Dockerfile.${COIN_NAME}
+
+    image: cc_${COIN_NAME}
+
+    depends_on:
+      - bdb
+
+    restart: unless-stopped
+
+    volumes:
+      - ${HOST_DATA_DIR}:/data
+
+    ports:
+      - "${P2P_PORT}:${P2P_PORT}"
+      - "${RPC_PORT}:${RPC_PORT}"
+
+    command: >
+      sh -c '
+        mkdir -p /data/blockchain;
+        CONF=/data/blockchain/${COIN_NAME}.conf;
+        if [ ! -f "$CONF" ]; then
+          echo "daemon=0" > "$CONF";
+          echo "server=1" >> "$CONF";
+          echo "listen=1" >> "$CONF";
+          echo "rpcbind=0.0.0.0" >> "$CONF";
+          echo "rpcallowip=0.0.0.0/0" >> "$CONF";
+          echo "rpcport=${RPC_PORT}" >> "$CONF";
+          echo "rpcuser=${RPC_USER}" >> "$CONF";
+          echo "rpcpassword=${RPC_PASSWORD}" >> "$CONF";
+        fi;
+        exec emarkd -datadir=/data/blockchain
+      '
+
+  rot:
+    container_name: ${COIN_NAME}_rot
+
+    build:
+      context: .
+      dockerfile: Dockerfile.rot
+
+    image: cc_rot
+
+    depends_on:
+      - core
+
+    restart: unless-stopped
+
+    environment:
+      CORE_RPC_HOST: core
+      CORE_RPC_PORT: ${RPC_PORT}
+      CORE_RPC_USER: ${RPC_USER}
+      CORE_RPC_PASSWORD: ${RPC_PASSWORD}
+      CORE_DATA_DIR: /data/blockchain
+      ROT_DATA_DIR: /data/rot
+      ROT_COIN_TIKKER: ${ROT_PORT}
+
+    ports:
+      - "${ROT_PORT}:${ROT_PORT}"
