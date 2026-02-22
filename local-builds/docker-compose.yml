@@ -1,5 +1,3 @@
-version: "3.9"
-
 services:
 
   bdb:
@@ -67,7 +65,7 @@ services:
       CORE_RPC_PASSWORD: ${RPC_PASSWORD}
       CORE_DATA_DIR: /data/blockchain
       ROT_DATA_DIR: /data/rot
-      ROT_COIN_TIKKER: ${ROT_PORT}
+      ROT_COIN_TIKKER: ${COIN_TIKKER}
 
     ports:
       - "${ROT_PORT}:${ROT_PORT}"
