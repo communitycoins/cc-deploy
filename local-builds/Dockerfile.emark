@@ -1,0 +1,60 @@
+###########################################################
+# Stage 1: Build coin on top of BDB base
+###########################################################
+FROM cc_bdb:24.04 AS build
+
+ENV BDB_CFLAGS="-I/usr/local/bdb48/include"
+ENV BDB_LIBS="-L/usr/local/bdb48/lib -ldb_cxx-4.8"
+ENV LD_LIBRARY_PATH="/usr/local/bdb48/lib"
+
+RUN apt-get update && apt-get install -y \
+    git \
+    build-essential \
+    autoconf \
+    libtool \
+    pkg-config \
+ && rm -rf /var/lib/apt/lists/*
+
+ARG COIN_GIT_REF=HEAD
+
+RUN git clone https://git.communitycoins.org/Core/eMark.git /src \
+ && cd /src \
+ && git checkout ${COIN_GIT_REF}
+
+WORKDIR /src
+
+RUN ./autogen.sh \
+ && ./configure \
+      --with-incompatible-bdb \
+      CPPFLAGS="${BDB_CFLAGS}" \
+      LDFLAGS="${BDB_LIBS}" \
+ && make -j$(nproc)
+
+###########################################################
+# Stage 2: Runtime
+###########################################################
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libboost-filesystem1.83.0 \
+    libboost-program-options1.83.0 \
+    libboost-thread1.83.0 \
+    libboost-chrono1.83.0 \
+    libboost-system1.83.0 \
+    libevent-2.1-7 \
+    libevent-pthreads-2.1-7 \
+    libzmq5 \
+    libminiupnpc17 \
+    ca-certificates \
+    zlib1g \
+    libssl3 \
+ && rm -rf /var/lib/apt/lists/*
+ 
+COPY --from=build /src/src/emarkd /usr/local/bin/emarkd
+COPY --from=build /usr/local/bdb48 /usr/local/bdb48
+
+ENV LD_LIBRARY_PATH="/usr/local/bdb48/lib"
+
+ENTRYPOINT ["emarkd"]
