@@ -1,0 +1,35 @@
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    libtool \
+    autotools-dev \
+    automake \
+    pkg-config \
+    patch \
+    git \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+
+RUN git clone https://git.communitycoins.org/Communitycoins.Rooty/berkeley-db-4.8
+
+COPY upstream/db-4.8.30.NC.tar.gz .
+RUN tar -xzf db-4.8.30.NC.tar.gz
+
+COPY patches ./patches
+RUN cd db-4.8.30.NC && \
+    patch -p0 < ../patches/0001-gcc-atomic-symbol-fix.patch
+
+WORKDIR /build/db-4.8.30.NC/build_unix
+
+RUN CXXFLAGS="-std=c++98" CFLAGS="-fcommon" \
+    ../dist/configure \
+      --enable-cxx \
+      --disable-shared \
+      --with-pic \
+      --prefix=/usr/local/bdb48 \
+ && make -j"$(nproc)" \
+ && make install
