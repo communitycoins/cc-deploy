@@ -48,15 +48,14 @@ docker compose -p <coin> --env-file <coin>.env up -d
 ## What happens
 
 - Compose sees: cc_bdb:24.04 doesn't exist and starts to build Dockerfile.bdb
-- Compose builds Dockerfile.<coin>
+- Compose builds Dockerfile.[coin]
 - Compose builds rot
 - Containers start
 
 Next coin: (if desired)
 
 - cc_bdb already exists; No rebuild
-- Compose builds Dockerfile.<coin2>
-- Compose builds coin2
+- Compose builds Dockerfile.[coin2]
 - Containers start
 
 Used by:
