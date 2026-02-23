@@ -1,6 +1,7 @@
 services:
 
   bdb:
+    pull_policy: never
     image: cc_bdb:24.04
     build:
       context: .
@@ -9,11 +10,11 @@ services:
   core:
     container_name: ${COIN_NAME}_core
 
+    pull_policy: never
+    image: cc_${COIN_NAME}
     build:
       context: .
       dockerfile: Dockerfile.${COIN_NAME}
-
-    image: cc_${COIN_NAME}
 
     depends_on:
       - bdb
@@ -31,15 +32,15 @@ services:
       sh -c '
         mkdir -p /data/blockchain;
         CONF=/data/blockchain/${COIN_NAME}.conf;
-        if [ ! -f "$CONF" ]; then
-          echo "daemon=0" > "$CONF";
-          echo "server=1" >> "$CONF";
-          echo "listen=1" >> "$CONF";
-          echo "rpcbind=0.0.0.0" >> "$CONF";
-          echo "rpcallowip=0.0.0.0/0" >> "$CONF";
-          echo "rpcport=${RPC_PORT}" >> "$CONF";
-          echo "rpcuser=${RPC_USER}" >> "$CONF";
-          echo "rpcpassword=${RPC_PASSWORD}" >> "$CONF";
+        if [ ! -f "$$CONF" ]; then
+          echo "daemon=0" > "$$CONF";
+          echo "server=1" >> "$$CONF";
+          echo "listen=1" >> "$$CONF";
+          echo "rpcbind=0.0.0.0" >> "$$CONF";
+          echo "rpcallowip=0.0.0.0/0" >> "$$CONF";
+          echo "rpcport=${RPC_PORT}" >> "$$CONF";
+          echo "rpcuser=${RPC_USER}" >> "$$CONF";
+          echo "rpcpassword=${RPC_PASSWORD}" >> "$$CONF";
         fi;
         exec emarkd -datadir=/data/blockchain
       '
@@ -47,11 +48,11 @@ services:
   rot:
     container_name: ${COIN_NAME}_rot
 
+    pull_policy: never
+    image: cc_rot
     build:
       context: .
       dockerfile: Dockerfile.rot
-
-    image: cc_rot
 
     depends_on:
       - core
