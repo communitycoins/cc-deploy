@@ -3,14 +3,14 @@ services:
   bdb:
     image: cc_bdb:24.04
     build:
-      context: ./orchest
+      context: .
       dockerfile: Dockerfile.bdb
 
   core:
     container_name: ${COIN_NAME}_core
 
     build:
-      context: ./orchest
+      context: .
       dockerfile: Dockerfile.${COIN_NAME}
 
     image: cc_${COIN_NAME}
@@ -48,7 +48,7 @@ services:
     container_name: ${COIN_NAME}_rot
 
     build:
-      context: ./orchest
+      context: .
       dockerfile: Dockerfile.rot
 
     image: cc_rot
