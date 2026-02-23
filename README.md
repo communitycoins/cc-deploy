@@ -22,11 +22,10 @@ To achieve reproducible and decentralized infrastructure, we separate concerns:
 | Layer | Responsibility |
 |-------|---------------|
 | Core repositories | Protocol software + Docker image |
-| `cc-init` | Deterministic provisioning |
+| `cc-deploy` | Deterministic orchestration |
 | `rot` | Trust & verification layer |
-| `cc-deploy` | Orchestration & version alignment |
 
-`cc-deploy` ensures that operators can deploy a full core + ROT environment with minimal friction and maximum determinism.
+`cc-deploy` ensures that operators can deploy an up to date full core + optional ROT environment with minimal friction and maximum determinism.
 
 ---
 
@@ -35,25 +34,30 @@ To achieve reproducible and decentralized infrastructure, we separate concerns:
 - Docker Engine (modern version)
 - Docker Compose **v2 or newer**
 
-## Mode A — Registry-Based (Default)
-
-- Fast.
-- Zero-touch.
-- Prebuilt, version-pinned images.
-- Used by most operators.
-
-To run a single coin-node:
-```
-git clone https://github.com/communitycoins/cc-deploy.git
-cd cc-deploy/coins/<coin>
-docker compose up -d
-```
-
-## Mode B — Sovereign Local Build Mode
+## Sovereign Local Build Mode
 
 - Fully reproducible.
 - No central image dependency.
 - Everything built from source.
+
+```
+git clone https://git.communitycoins.org/Communitycoins.Rooty/cc-deploy
+docker compose -p <coin> --env-file <coin>.env up -d
+```
+
+## What happens
+
+- Compose sees: cc_bdb:24.04 doesn't exist and starts to build Dockerfile.bdb
+- Compose builds Dockerfile.<coin>
+- Compose builds rot
+- Containers start
+
+Next coin: (if desired)
+
+- cc_bdb already exists; No rebuild
+- Compose builds Dockerfile.<coin2>
+- Compose builds coin2
+- Containers start
 
 Used by:
 - Exchanges
@@ -61,37 +65,5 @@ Used by:
 - Sovereign operators
 - Decentralisation purists
 
-This mode is further described in [Sovereign Local Build Mode](https://git.communitycoins.org/Communitycoins.Rooty/cc-deploy/src/branch/main/Sovereign-Local-Build-Mode.md)
+Operational instructions are further described in [Sovereign Local Build Mode](https://git.communitycoins.org/Communitycoins.Rooty/cc-deploy/src/branch/main/Sovereign-Local-Build-Mode.md)
 
-# cc-deploy planned structure
-
-```
-cc-deploy/
-│
-├── README.md
-├── VERSIONING.md
-├── requirements.md
-│
-├── templates/
-│   └── generic-compose.yml
-│
-├── coins/
-│   ├── emark/
-│   │   ├── docker-compose.yml
-│   │   └── README.md
-│   │
-│   ├── auroracoin/
-│   │   ├── docker-compose.yml
-│   │   └── README.md
-│   │
-│   └── cdn/
-│       ├── docker-compose.yml
-│       └── README.md
-│
-├── multi-coin/
-│   ├── example-dual.yml
-│   └── example-cluster.yml
-│
-└── scripts/
-    └── sanity-check.sh
-```
