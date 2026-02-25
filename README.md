@@ -6,7 +6,6 @@ It provides production-ready Docker Compose configurations for:
 
 - Legacy Bitcoin-era core forks
 - The CommunityCoins Ring-of-Trust (ROT) layer
-- Deterministic provisioning via `cc-init`
 
 This repository does not contain protocol software.
 It defines how protocol software is deployed.
@@ -31,38 +30,73 @@ To achieve reproducible and decentralized infrastructure, we separate concerns:
 
 ## Requirements
 
-- Docker Engine (modern version)
+- Docker Engine
 - Docker Compose **v2 or newer**
 
 ## Sovereign Local Build Mode
 
-- Fully reproducible.
-- No central image dependency.
-- Everything built from source.
+CommunityCoins uses a self-contained, source-built deployment model.
 
-```
+All images are built locally from source.
+No registry pulls.
+No hidden dependencies.
+
+### First-time bootstrap (one-time per machine)
+
+```bash
 git clone https://git.communitycoins.org/Communitycoins.Rooty/cc-deploy
-docker compose -p <coin> --env-file <coin>.env up -d
+cd cc-deploy/orchest
+
+# Build canonical builder base (Berkeley DB + toolchain)
+docker compose -p berkeley build bdb
+```
+This creates the deterministic builder image cc_bdb:24.04.
+
+It only needs to be built once per host.
+
+### Deploying a coin
+
+```
+docker compose -p <coin> --env-file <coin>.env up -d --build
+```
+What happens
+
+- The cc_bdb:24.04 image must exist (see above)
+- The coin core image is built from source (Dockerfile.[coin])
+- The ROT image is build
+- Containers start
+
+For additional coins:
+```
+docker compose -p <coin2> --env-file <coin2>.env up -d --build
+```
+- `cc_bdb` is reused.
+- Only the new coin image is built.
+- Services start
+
+## Operational commands
+Each coin is isolated by project name (-p)
+
+```
+docker compose -p <coin> stop
+docker compose -p <coin> start
+docker compose -p <coin> ps
+docker compose -p <coin> logs -f
 ```
 
-## What happens
+### Lifecycle semantics
+- `--build` creates images.
+- `up -d` creates and starts containers.
+- `stop` halts containers but preserves state.
+- `down` removes containers but keeps blockchain data.
+- `down -v` removes containers and volumes (destructive).
+Blockchain state lives in volumes and is never lost unless explicitly removed.
 
-- Compose sees: cc_bdb:24.04 doesn't exist and starts to build Dockerfile.bdb
-- Compose builds Dockerfile.[coin]
-- Compose builds rot
-- Containers start
+### Design guarantees
 
-Next coin: (if desired)
-
-- cc_bdb already exists; No rebuild
-- Compose builds Dockerfile.[coin2]
-- Containers start
-
-Used by:
-- Exchanges
-- Auditors
-- Sovereign operators
-- Decentralisation purists
-
-Operational instructions are further described in [Sovereign Local Build Mode](https://git.communitycoins.org/Communitycoins.Rooty/cc-deploy/src/branch/main/Sovereign-Local-Build-Mode.md)
-
+-Fully sovereign: builds from source
+-No registry dependency
+-Deterministic builder base
+-Coin-level isolation via project name
+-No wrapper scripts required
+-Explicit operator control
