@@ -6,10 +6,21 @@ FROM php:8.3.2-cli-bookworm AS rot
 # Minimal runtime deps
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
+    git \
  && rm -rf /var/lib/apt/lists/*
 
 RUN docker-php-ext-install shmop
 
-COPY src/rot.php /usr/local/bin
+WORKDIR /build
 
-CMD ["php", "/usr/local/bin/rot.php"]
+RUN git clone -b config --single-branch https://git.communitycoins.org/Communitycoins.Rooty/Ring-Of-Trust-service \
+ && cd Ring-Of-Trust-service \
+ && echo "repo=rot" > /usr/local/bin/rot.commit \
+ && echo "commit=$(git rev-parse HEAD)" >> /usr/local/bin/rot.commit \
+ && echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> /usr/local/bin/rot.commit
+
+WORKDIR /build/Ring-Of-Trust-service
+
+RUN cp src/rot.php /usr/local/bin
+
+
