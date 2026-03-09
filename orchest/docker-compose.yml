@@ -1,72 +1,117 @@
+x-common: &common
+  pull_policy: never
+  network_mode: host
+  volumes:
+    - ${HOST_DATA_DIR}:/data
+
+x-build-common: &build_common
+  context: .
+  
 services:
 
-  bdb:
-    pull_policy: never
-    image: cc_bdb:24.04
-    build:
-      context: .
-      dockerfile: Dockerfile.bdb
-
   core:
+    <<: *common
+
     container_name: ${COIN_NAME}_core
-
-    pull_policy: never
     image: cc_${COIN_NAME}
+
     build:
-      context: .
+      <<: *build_common
       dockerfile: Dockerfile.${COIN_NAME}
-
-    depends_on:
-      - bdb
-
-    restart: unless-stopped
-
-    volumes:
-      - ${HOST_DATA_DIR}:/data
-
-    ports:
-      - "${P2P_PORT}:${P2P_PORT}"
-      - "${RPC_PORT}:${RPC_PORT}"
-
-    command: >
-      sh -c '
-        mkdir -p /data/blockchain;
-        CONF=/data/blockchain/${COIN_NAME}.conf;
-        if [ ! -f "$$CONF" ]; then
-          echo "daemon=0" > "$$CONF";
-          echo "server=1" >> "$$CONF";
-          echo "listen=1" >> "$$CONF";
-          echo "rpcbind=0.0.0.0" >> "$$CONF";
-          echo "rpcallowip=0.0.0.0/0" >> "$$CONF";
-          echo "rpcport=${RPC_PORT}" >> "$$CONF";
-          echo "rpcuser=${RPC_USER}" >> "$$CONF";
-          echo "rpcpassword=${RPC_PASSWORD}" >> "$$CONF";
-        fi;
-        exec emarkd -datadir=/data/blockchain
-      '
-
-  rot:
-    container_name: ${COIN_NAME}_rot
-
-    pull_policy: never
-    image: cc_rot
-    build:
-      context: .
-      dockerfile: Dockerfile.rot
-
-    depends_on:
-      - core
 
     restart: unless-stopped
 
     environment:
-      CORE_RPC_HOST: core
+      COIN_CONF: ${COIN_CONF}
+      COIN_BINARY: ${COIN_BINARY}
+      HOST_DATA_DIR: ${HOST_DATA_DIR}
+      RPC_PORT: ${RPC_PORT}
+      RPC_USER: ${RPC_USER}
+      RPC_PASSWORD: ${RPC_PASSWORD}
+      EXTRA_PEERS: ${EXTRA_PEERS:-}
+      DEBUG_FLAGS: ${DEBUG_FLAGS:-}
+
+    command: >
+      sh -c '
+        set -eux
+
+        cp /usr/local/bin/core.commit /data/.core.commit
+
+        mkdir -p /data/blockchain
+        CONF=/data/blockchain/$$COIN_CONF
+        {
+          echo "# Managed by CommunityCoins runtime layer"
+          echo "# Auto-generated - manual changes will be overwritten"
+          echo "# To manage this file manually, tailor docker-compose.yml in combination with <coin>.env"
+          echo ""
+          echo "daemon=0"
+          echo "server=1"
+          echo "listen=1"
+          echo "rpcbind=127.0.0.1"
+          echo "rpcallowip=127.0.0.1"
+          echo "rpcport=$$RPC_PORT"
+          echo "rpcuser=$$RPC_USER"
+          echo "rpcpassword=$$RPC_PASSWORD"
+        } > "$$CONF"
+
+        if [ -n "$$EXTRA_PEERS" ]; then
+          for node in $$(printf "%s" "$$EXTRA_PEERS" | tr "," " "); do
+            [ -n "$$node" ] && echo "addnode=$$node" >> "$$CONF"
+          done
+        fi
+
+        DEBUG_ARGS=""
+        if [ -n "$$DEBUG_FLAGS" ]; then
+          for flag in $$(printf "%s" "$$DEBUG_FLAGS" | tr "," " "); do
+            DEBUG_ARGS="$$DEBUG_ARGS -debug=$$flag"
+          done
+        fi
+
+        echo "=== CommunityCoins runtime ==="
+        echo "Binary: $$COIN_BINARY"
+        echo "Config: $$CONF"
+        echo "Debug flags: $$DEBUG_FLAGS"
+        echo "=============================="
+
+        exec $$COIN_BINARY -datadir=/data/blockchain $$DEBUG_ARGS
+      '
+
+
+  rot:
+    <<: *common
+
+    container_name: ${COIN_NAME}_rot
+    image: cc_rot
+
+    build:
+      <<: *build_common
+      dockerfile: Dockerfile.rot
+
+    restart: no
+
+    environment:
+      PHP_FLAGS: ${PHP_FLAGS:-}
+      CORE_RPC_HOST: 127.0.0.1
       CORE_RPC_PORT: ${RPC_PORT}
       CORE_RPC_USER: ${RPC_USER}
       CORE_RPC_PASSWORD: ${RPC_PASSWORD}
       CORE_DATA_DIR: /data/blockchain
       ROT_DATA_DIR: /data/rot
       ROT_COIN_TIKKER: ${COIN_TIKKER}
+      ROT_LISTEN_ADDR: ${ROT_LISTEN_ADDR}
 
-    ports:
-      - "${ROT_PORT}:${ROT_PORT}"
+    command: >
+      sh -c '
+        set -eu
+
+        cp /usr/local/bin/rot.commit /data/.rot.commit
+
+        PHP_ARGS=""
+        if [ -n "$$PHP_FLAGS" ]; then
+          for flag in $$(printf "%s" "$$PHP_FLAGS" | tr "," " "); do
+            PHP_ARGS="$$PHP_ARGS -d $$flag"
+          done
+        fi
+
+        exec php $$PHP_ARGS /usr/local/bin/rot.php
+      '
