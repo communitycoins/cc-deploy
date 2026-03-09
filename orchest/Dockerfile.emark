@@ -1,34 +1,34 @@
 ###########################################################
-# Stage 1: Build coin on top of BDB base
+# Stage 1: Build coin on top of CC-bootstrap base
 ###########################################################
-FROM cc_bdb:24.04 AS build
+FROM cc_bootstrap:24.04 AS build
 
 ENV BDB_CFLAGS="-I/usr/local/bdb48/include"
 ENV BDB_LIBS="-L/usr/local/bdb48/lib -ldb_cxx-4.8"
 ENV LD_LIBRARY_PATH="/usr/local/bdb48/lib"
 
 RUN apt-get update && apt-get install -y \
-    git \
-    build-essential \
     autoconf \
-    libtool \
-    pkg-config \
+    zlib1g-dev \
  && rm -rf /var/lib/apt/lists/*
 
-ARG COIN_GIT_REF=HEAD
+WORKDIR /build
 
-RUN git clone https://git.communitycoins.org/Core/eMark.git /src \
- && cd /src \
- && git checkout ${COIN_GIT_REF}
+RUN git clone https://git.communitycoins.org/Core-Wallets/eMark
+RUN echo "repo=emark" > /build/core.commit \
+ && echo "commit=$(git rev-parse HEAD)" >> /build/core.commit \
+ && echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> /build/core.commit
 
-WORKDIR /src
+WORKDIR /build/eMark/src
 
-RUN ./autogen.sh \
- && ./configure \
-      --with-incompatible-bdb \
-      CPPFLAGS="${BDB_CFLAGS}" \
-      LDFLAGS="${BDB_LIBS}" \
- && make -j$(nproc)
+RUN make -f makefile.unix \
+    BDB_INCLUDE_PATH=/usr/local/bdb48/include \
+    BDB_LIB_PATH=/usr/local/bdb48/lib \
+    -e PIC=1
+
+# Install binaries to known location
+RUN install -m 0755 eMarkd /usr/local/bin/eMarkd && \
+    strip /usr/local/bin/eMarkd
 
 ###########################################################
 # Stage 2: Runtime
@@ -52,9 +52,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libssl3 \
  && rm -rf /var/lib/apt/lists/*
  
-COPY --from=build /src/src/emarkd /usr/local/bin/emarkd
+COPY --from=build /usr/local/bin/eMarkd /usr/local/bin/emarkd
+COPY --from=build /build/core.commit /usr/local/bin/core.commit
 COPY --from=build /usr/local/bdb48 /usr/local/bdb48
 
 ENV LD_LIBRARY_PATH="/usr/local/bdb48/lib"
 
-ENTRYPOINT ["emarkd"]
+# runtime tips
+#
+# docker exec -it emark_core bash
+# emarkd -datadir=/data/blockchain -rpcuser=ccuser -rpcpassword=ccpass getinfo
+# docker exec emark_core cat /data/.core.commit
