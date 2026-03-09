@@ -1,0 +1,62 @@
+###########################################################
+# Stage 1: Build coin on top of CC-bootstrap base
+###########################################################
+FROM cc_bootstrap:24.04 AS build
+
+ENV BDB_CFLAGS="-I/usr/local/bdb48/include"
+ENV BDB_LIBS="-L/usr/local/bdb48/lib -ldb_cxx-4.8"
+ENV LD_LIBRARY_PATH="/usr/local/bdb48/lib"
+
+# ---- auroracoin source ----
+WORKDIR /build
+RUN git clone https://git.communitycoins.org/Core-Wallets/Auroracoin  \
+ && cd Auroracoin \
+ && echo "repo=Auroracoin" > /build/core.commit \
+ && echo "commit=$(git rev-parse HEAD)" >> /build/core.commit \
+ && echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> /build/core.commit
+
+WORKDIR /build/Auroracoin
+
+# Build Auroracoin
+RUN ./autogen.sh && \
+    ./configure \
+      --with-boost-libdir=/usr/lib/x86_64-linux-gnu \
+      --without-gui \
+      --with-incompatible-bdb \
+      --disable-bench \
+      CPPFLAGS="${BDB_CFLAGS}" \
+      LDFLAGS="${BDB_LIBS}" && \
+    make -j$(nproc)
+
+# Install binaries to known location
+RUN install -m 0755 src/auroracoind     /usr/local/bin/auroracoind && \
+    install -m 0755 src/auroracoin-cli  /usr/local/bin/auroracoin-cli && \
+    strip /usr/local/bin/auroracoind /usr/local/bin/auroracoin-cli
+
+
+###########################################################
+# Stage 2: Runtime - minimal wallet-daemon image
+###########################################################
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libboost-filesystem1.83.0 \
+    libboost-program-options1.83.0 \
+    libboost-thread1.83.0 \
+    libboost-chrono1.83.0 \
+    libevent-2.1-7 \
+    libevent-pthreads-2.1-7 \
+    libzmq5 \
+    libminiupnpc17 \
+    ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+# Transfer Berkeley DB runtime and Core executables
+COPY --from=build /usr/local/bdb48 /usr/local/bdb48
+COPY --from=build /build/Auroracoin/src/auroracoind /usr/local/bin/auroracoind
+COPY --from=build /build/Auroracoin/src/auroracoin-cli /usr/local/bin/auroracoin-cli
+COPY --from=build /build/core.commit /usr/local/bin/core.commit
+
+ENV LD_LIBRARY_PATH="/usr/local/bdb48/lib"
