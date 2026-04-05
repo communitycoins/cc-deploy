@@ -18,10 +18,12 @@ docker compose -p pakcoin --env-file env/pakcoin.env build
 docker compose -p russianbitcoin --env-file env/russianbitcoin.env build
 
 # Bring the desired daemons and their Rot-companion up one by one using 'up -d'
+# Before you do you might want to change the env-file eith respect to HOST_DATA_DIR, RPC_PORT and ROT_LISTEN_ADDR
+# Depending on your environment you might need to open ROT_LISTEN_ADDR (specified in the .env file) in your firewall 
 #
+# example:
 # docker compose -p auroracoin --env-file env/auroracoin.env up -d
 #...
-# Depending on your environment you might need to open ROT_LISTEN_ADDR (specified in the .env file) in your firewall 
 
 # Usefull commands:
 # docker ps -a --format 'table {{.Names}}\t{{.Status}}'
