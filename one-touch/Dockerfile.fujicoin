@@ -1,0 +1,75 @@
+###########################################################
+# Stage 1: Build Fujicoin on top of CC-bootstrap base
+###########################################################
+FROM cc_bootstrap:24.04 AS build
+
+RUN apt-get update && apt-get install -y cmake ninja-build libsqlite3-dev
+
+# hexdump compatibility (Ubuntu util-linux)
+RUN [ -e /usr/bin/hexdump ] || ln -s "$(which hexdump)" /usr/bin/hexdump
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV LD_LIBRARY_PATH="/usr/local/bdb48/lib"
+
+# ---- Fujicoin source ----
+WORKDIR /build
+RUN git clone https://git.communitycoins.org/Core-Wallets/fujicoin \
+ && cd fujicoin \
+ && echo "repo=fujicoin" > /build/core.commit \
+ && echo "commit=$(git rev-parse HEAD)" >> /build/core.commit \
+ && echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> /build/core.commit
+
+WORKDIR /build/fujicoin
+
+# CMake out-of-source build
+RUN cmake -S . -B build \
+      -G Ninja \
+      -DBUILD_DAEMON=ON \
+      -DBUILD_CLI=ON \
+      -DBUILD_GUI=OFF \
+      -DBUILD_BENCH=OFF \
+      -DBUILD_TESTS=OFF \
+      -DBUILD_TX=OFF \
+      -DBUILD_UTIL=OFF \
+      -DENABLE_IPC=OFF \
+      -DENABLE_WALLET=ON \
+      -DWITH_ZMQ=ON \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DAPPEND_CPPFLAGS="-I/usr/local/bdb48/include" \
+      -DAPPEND_LDFLAGS="-L/usr/local/bdb48/lib -Wl,-rpath,/usr/local/bdb48/lib" \
+ && cmake --build build -j$(nproc) \
+ && echo "=== build/bin ===" \
+ && ls -l build/bin \
+ && install -Dm0755 build/bin/fujicoind /out/fujicoind \
+ && install -Dm0755 build/bin/fujicoin-cli /out/fujicoin-cli \
+ && strip /out/fujicoind /out/fujicoin-cli || true \
+ && ls -l /out
+
+###########################################################
+# Stage 2: Runtime - minimal wallet-daemon image
+###########################################################
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV LD_LIBRARY_PATH="/usr/local/bdb48/lib"
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libboost-filesystem1.83.0 \
+    libboost-program-options1.83.0 \
+    libboost-thread1.83.0 \
+    libboost-chrono1.83.0 \
+    libboost-system1.83.0 \
+    libboost-test1.83.0 \
+    libevent-2.1-7 \
+    libevent-pthreads-2.1-7 \
+    libevent-extra-2.1-7 \
+    libzmq5 \
+    libminiupnpc17 \
+    libsqlite3-0 \
+    ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY --from=build /usr/local/bdb48 /usr/local/bdb48
+COPY --from=build /out/fujicoind /usr/local/bin/fujicoind
+COPY --from=build /out/fujicoin-cli /usr/local/bin/fujicoin-cli
+COPY --from=build /build/core.commit /usr/local/bin/core.commit
