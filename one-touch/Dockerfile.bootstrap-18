@@ -1,0 +1,72 @@
+FROM ubuntu:18.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    gcc-7 \
+    g++-7 \
+    libtool \
+    autotools-dev \
+    automake \
+    pkg-config \
+    patch \
+    git \
+    python3 \
+    bsdmainutils \
+    libssl-dev \
+    libevent-dev \
+    libboost-system-dev \
+    libboost-filesystem-dev \
+    libboost-chrono-dev \
+    libboost-program-options-dev \
+    libboost-test-dev \
+    libboost-thread-dev \
+    libzmq3-dev \
+    libminiupnpc-dev \
+    util-linux \
+    ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+
+# Clone official CC Berkeley repo
+RUN git clone https://git.communitycoins.org/Communitycoins.Rooty/berkeley-db-4.8
+
+WORKDIR /build/berkeley-db-4.8
+
+# Extract tarball from upstream/
+RUN tar -xzf upstream/db-4.8.30.NC.tar.gz
+
+# Apply patch from patches/
+WORKDIR /build/berkeley-db-4.8
+
+RUN cd db-4.8.30.NC && \
+    patch -p0 < ../patches/0001-gcc-atomic-symbol-fix.patch
+
+WORKDIR /build/berkeley-db-4.8/db-4.8.30.NC/build_unix
+
+## SSL
+WORKDIR /tmp
+
+RUN curl -fsSLO https://www.openssl.org/source/old/1.0.2/openssl-1.0.2u.tar.gz \
+ && tar -xzf openssl-1.0.2u.tar.gz \
+ && cd openssl-1.0.2u \
+ && ./config \
+      --prefix=/opt/openssl-1.0.2u \
+      --openssldir=/opt/openssl-1.0.2u/ssl \
+      no-shared \
+      -fPIC \
+ && make -j"$(nproc)" \
+ && make install_sw \
+ && /opt/openssl-1.0.2u/bin/openssl version
+
+
+RUN CXXFLAGS="-std=c++98" CFLAGS="-fcommon" \
+    ../dist/configure \
+      --enable-cxx \
+      --disable-shared \
+      --with-pic \
+      --prefix=/usr/local/bdb48 \
+ && make -j"$(nproc)" \
+ && make install

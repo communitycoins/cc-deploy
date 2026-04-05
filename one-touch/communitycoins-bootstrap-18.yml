@@ -1,0 +1,8 @@
+services:
+  communitycoins-bootstrap-18:
+    image: cc_bootstrap-18:18.04
+    build:
+      context: .
+      dockerfile: Dockerfile.bootstrap-18 
+      network: host
+

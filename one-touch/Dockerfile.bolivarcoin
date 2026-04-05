@@ -1,0 +1,65 @@
+###########################################################
+# Stage 1: Build coin on top of CC-bootstrap base
+###########################################################
+FROM cc_bootstrap:24.04 AS build
+
+# hexdump compatibility (Ubuntu util-linux)
+RUN [ -e /usr/bin/hexdump ] || ln -s "$(which hexdump)" /usr/bin/hexdump
+
+ENV BDB_CFLAGS="-I/usr/local/bdb48/include"
+ENV BDB_LIBS="-L/usr/local/bdb48/lib -ldb_cxx-4.8"
+ENV LD_LIBRARY_PATH="/usr/local/bdb48/lib"
+
+# ---- eGulden source ----
+WORKDIR /build
+RUN git clone --branch ubuntu24 --single-branch https://git.communitycoins.org/Core-Wallets/Bolivarcoin \
+ && cd Bolivarcoin \
+ && echo "repo=bolivarcoin" > /build/core.commit \
+ && echo "commit=$(git rev-parse HEAD)" >> /build/core.commit \
+ && echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> /build/core.commit
+
+WORKDIR /build/Bolivarcoin
+
+# Build Bolivarcoin
+RUN ./autogen.sh && \
+    ./configure \
+      --with-boost-libdir=/usr/lib/x86_64-linux-gnu \
+      --without-gui \
+      --with-incompatible-bdb \
+      --disable-bench \
+      CPPFLAGS="${BDB_CFLAGS}" \
+      LDFLAGS="${BDB_LIBS}" && \
+    make -j$(nproc)
+
+# Install binaries to known location
+RUN install -m 0755 src/bolivarcoind     /usr/local/bin/bolivarcoind && \
+    install -m 0755 src/bolivarcoin-cli  /usr/local/bin/bolivarcoin-cli && \
+    strip /usr/local/bin/bolivarcoind /usr/local/bin/bolivarcoin-cli
+
+
+###########################################################
+# Stage 2: Runtime - minimal wallet-daemon image
+###########################################################
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libboost-filesystem1.83.0 \
+    libboost-program-options1.83.0 \
+    libboost-thread1.83.0 \
+    libboost-chrono1.83.0 \
+    libevent-2.1-7 \
+    libevent-pthreads-2.1-7 \
+    libzmq5 \
+    libminiupnpc17 \
+    ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+# Transfer Berkeley DB runtime and Core executables
+COPY --from=build /usr/local/bdb48 /usr/local/bdb48
+COPY --from=build /build/Bolivarcoin/src/bolivarcoind /usr/local/bin/bolivarcoind
+COPY --from=build /build/Bolivarcoin/src/bolivarcoin-cli /usr/local/bin/bolivarcoin-cli
+COPY --from=build /build/core.commit /usr/local/bin/core.commit
+
+ENV LD_LIBRARY_PATH="/usr/local/bdb48/lib"
