@@ -69,21 +69,29 @@ Typical conventions:
 
 ## Operator command map
 
-Earlier drafts used a small `cc` wrapper to express common operator actions.  
-The wrapper is no longer required, but the actions it described remain useful as a checklist.
+## First steps
 
-The table below maps those actions directly to Docker Compose and Docker commands.
+Clone the deployment repository enter it and build the development environment:
+
+```bash
+git clone https://git.communitycoins.org/Communitycoins.Rooty/cc-deploy
+cd cc-deploy
+docker compose -f communitycoins-bootstrap.yml build
+```
+
+The table below maps those actions directly to Docker Compose and Docker commands.  
+With stack we mean the core-daemon and the ROT spv-service combined
 
 | Operator action | Direct command |
 |---|---|
-| Build shared bootstrap images | `docker compose -f communitycoins-bootstrap.yml build` |
+| Build shared build-time image | `docker compose -f communitycoins-bootstrap.yml build` |
 | Build one coin | `docker compose -p <coin> --env-file env/<coin>.env build` |
 | Build one coin without cache | `docker compose -p <coin> --env-file env/<coin>.env build --no-cache` |
-| Start one coin stack | `docker compose -p <coin> --env-file env/<coin>.env up -d` |
+| Start one coin plus ROT | `docker compose -p <coin> --env-file env/<coin>.env up -d` |
 | Build and start one coin stack | `docker compose -p <coin> --env-file env/<coin>.env up -d --build` |
 | Stop one coin stack | `docker compose -p <coin> --env-file env/<coin>.env down` |
 | Restart a coin stack | `docker compose -p <coin> --env-file env/<coin>.env restart` |
-| Restart one service | `docker compose -p <coin> --env-file env/<coin>.env restart <service>` |
+| Restart one service (core or rot) | `docker compose -p <coin> --env-file env/<coin>.env restart <service>` |
 | Follow logs for a coin stack | `docker compose -p <coin> --env-file env/<coin>.env logs -f` |
 | Follow logs for one service | `docker compose -p <coin> --env-file env/<coin>.env logs -f <service>` |
 | Show containers | `docker ps -a --format 'table {{.Names}}\t{{.Status}}'` |
@@ -112,3 +120,6 @@ docker compose -p kobocoin        --env-file env/kobocoin.env build
 docker compose -p mazacoin        --env-file env/mazacoin.env build
 docker compose -p pakcoin         --env-file env/pakcoin.env build
 docker compose -p russianbitcoin  --env-file env/russianbitcoin.env build
+```
+
+To bring a single coin stack to live can take a considerable amount of time. That depends on the synchronisation speed of that network and the size of its history. On a healthy system several coin stacks can synchronize in parallel. Once synchronized all coin-stacks together would require 20 GB of RAM (2026)
