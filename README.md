@@ -67,11 +67,10 @@ Typical conventions:
 - project name: `<coin>`
 - env file: `env/<coin>.env`
 
-## Operator command map
 
 ## First steps
 
-Clone the deployment repository enter it and build the development environment:
+Clone the deployment repository enter it and build shared bootstrap image:
 
 ```bash
 git clone https://git.communitycoins.org/Communitycoins.Rooty/cc-deploy
@@ -79,15 +78,17 @@ cd cc-deploy
 docker compose -f communitycoins-bootstrap.yml build
 ```
 
+## Operator command map
+
 The table below maps those actions directly to Docker Compose and Docker commands.  
-With stack we mean the core-daemon and the ROT spv-service combined
+Here a coin stack means the core daemon and the ROT SPV service combined
 
 | Operator action | Direct command |
 |---|---|
 | Build shared build-time image | `docker compose -f communitycoins-bootstrap.yml build` |
 | Build one coin | `docker compose -p <coin> --env-file env/<coin>.env build` |
 | Build one coin without cache | `docker compose -p <coin> --env-file env/<coin>.env build --no-cache` |
-| Start one coin plus ROT | `docker compose -p <coin> --env-file env/<coin>.env up -d` |
+| Start one coin stack | `docker compose -p <coin> --env-file env/<coin>.env up -d` |
 | Build and start one coin stack | `docker compose -p <coin> --env-file env/<coin>.env up -d --build` |
 | Stop one coin stack | `docker compose -p <coin> --env-file env/<coin>.env down` |
 | Restart a coin stack | `docker compose -p <coin> --env-file env/<coin>.env restart` |
@@ -122,4 +123,6 @@ docker compose -p pakcoin         --env-file env/pakcoin.env build
 docker compose -p russianbitcoin  --env-file env/russianbitcoin.env build
 ```
 
-To bring a single coin stack to live can take a considerable amount of time. That depends on the synchronisation speed of that network and the size of its history. On a healthy system several coin stacks can synchronize in parallel. Once synchronized all coin-stacks together would require 20 GB of RAM (2026)
+Bringing a single coin stack to life can take a considerable amount of time. That depends on the synchronization speed of that network and the size of its history.  
+
+On a healthy system, several coin stacks can synchronize in parallel. Once synchronized, all coin stacks together are expected to require about 20 GB of RAM as of 2026.
