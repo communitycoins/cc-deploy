@@ -7,8 +7,8 @@ It provides a practical operator layer for running:
 - legacy Bitcoin-era core forks
 - the CommunityCoins Ring-of-Trust (ROT) service
 
-This repository does **not** contain protocol software itself.  
-It defines how protocol software is built, started, and operated.
+This repository does **not** contain protocol software itself. (These are collected in the [Core-wallet organisation](https://git.communitycoins.org/Core-Wallets))  
+It does define how protocol software is built, started, and operated.
 
 ---
 
