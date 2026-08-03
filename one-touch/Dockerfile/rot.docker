@@ -13,7 +13,7 @@ RUN docker-php-ext-install shmop
 
 WORKDIR /build
 
-RUN git clone -b config --single-branch https://git.communitycoins.org/Communitycoins.Rooty/Ring-Of-Trust-service \
+RUN git clone -b main --single-branch https://git.communitycoins.org/Communitycoins.Rooty/Ring-Of-Trust-service \
  && cd Ring-Of-Trust-service \
  && echo "repo=rot" > /usr/local/bin/rot.commit \
  && echo "commit=$(git rev-parse HEAD)" >> /usr/local/bin/rot.commit \
