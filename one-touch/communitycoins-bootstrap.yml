@@ -3,5 +3,5 @@ services:
     image: cc_bootstrap:24.04
     build:
       context: .
-      dockerfile: Dockerfile/Dockerfile.bootstrap 
+      dockerfile: Dockerfile/bootstrap.docker
       network: host
