@@ -104,6 +104,7 @@ services:
       sh -c '
         set -eu
 
+        mkdir -p "$$ROT_DATA_DIR"
         cp /usr/local/bin/rot.commit /data/.rot.commit
 
         PHP_ARGS=""
