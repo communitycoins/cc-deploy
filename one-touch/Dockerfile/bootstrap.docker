@@ -10,7 +10,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     pkg-config \
     patch \
     git \
+    curl \
+    perl \
     python3 \
+    zlib1g-dev \
     bsdmainutils \
     libssl-dev \
     libevent-dev \
@@ -26,21 +29,23 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
+
+###########################################################
+# Berkeley DB 4.8 compatibility toolchain
+###########################################################
 WORKDIR /build
 
-# Clone official CC Berkeley repo
+# Clone official CC Berkeley DB repository
 RUN git clone https://github.com/communitycoins/berkeley-db-4.8
 
 WORKDIR /build/berkeley-db-4.8
 
-# Extract tarball from upstream/
+# Extract upstream source
 RUN tar -xzf upstream/db-4.8.30.NC.tar.gz
 
-# Apply patch from patches/
-WORKDIR /build/berkeley-db-4.8
-
-RUN cd db-4.8.30.NC && \
-    patch -p0 < ../patches/0001-gcc-atomic-symbol-fix.patch
+# Apply GCC compatibility patch
+RUN cd db-4.8.30.NC \
+ && patch -p0 < ../patches/0001-gcc-atomic-symbol-fix.patch
 
 WORKDIR /build/berkeley-db-4.8/db-4.8.30.NC/build_unix
 
@@ -52,3 +57,38 @@ RUN CXXFLAGS="-std=c++98" CFLAGS="-fcommon" \
       --prefix=/usr/local/bdb48 \
  && make -j"$(nproc)" \
  && make install
+
+
+###########################################################
+# OpenSSL 1.0.2u legacy compatibility toolchain
+###########################################################
+ARG OPENSSL_VERSION=1.0.2u
+ARG OPENSSL_SHA256=ecd0c6ffb493dd06707d38b14bb4d8c2288bb7033735606569d8f90f89669d16
+
+WORKDIR /tmp
+
+RUN curl -fsSLO \
+      "https://www.openssl.org/source/old/1.0.2/openssl-${OPENSSL_VERSION}.tar.gz" \
+ && echo "${OPENSSL_SHA256}  openssl-${OPENSSL_VERSION}.tar.gz" \
+      | sha256sum -c - \
+ && tar -xzf "openssl-${OPENSSL_VERSION}.tar.gz" \
+ && cd "openssl-${OPENSSL_VERSION}" \
+ && ./config \
+      --prefix="/opt/openssl-${OPENSSL_VERSION}" \
+      --openssldir="/opt/openssl-${OPENSSL_VERSION}/ssl" \
+      no-shared \
+      -fPIC \
+ && make -j"$(nproc)" \
+ && make install_sw \
+ && "/opt/openssl-${OPENSSL_VERSION}/bin/openssl" version \
+ && test -f "/opt/openssl-${OPENSSL_VERSION}/include/openssl/bn.h" \
+ && test -f "/opt/openssl-${OPENSSL_VERSION}/lib/libcrypto.a" \
+ && rm -rf \
+      "/tmp/openssl-${OPENSSL_VERSION}" \
+      "/tmp/openssl-${OPENSSL_VERSION}.tar.gz"
+
+
+###########################################################
+# Default downstream build location
+###########################################################
+WORKDIR /build
